@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#bfe0f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Ghép Tranh Cho Bé</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(#bfe0f7,#eaf4ff);color:#3b2f7a;touch-action:none}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+input{user-select:text;-webkit-user-select:text;padding:12px;border-radius:14px;border:2px solid #c5bcef;font:inherit;flex:1;min-width:0}
+button{font:inherit;border:0;cursor:pointer;color:inherit}
+.ib{width:44px;height:44px;border-radius:50%;background:#7a63e0;display:grid;place-items:center;box-shadow:0 3px 0 #5a46b8}
+.ib svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ib.off{background:#e6e1fa;box-shadow:0 3px 0 #c5bcef}.ib.off svg{stroke:#7a63e0}
+#home{height:100%;display:flex;flex-direction:column;align-items:center;padding:16px;gap:14px;overflow:auto;touch-action:pan-y}
+#home h1{margin:6px 0 0;font-size:clamp(24px,5vw,42px);color:#fff;text-shadow:0 3px 0 #5a46b8;text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.chip{padding:10px 16px;border-radius:20px;background:#fff;font-weight:700;box-shadow:0 3px 0 #c5bcef}
+.chip.on{background:#7a63e0;color:#fff;box-shadow:0 3px 0 #5a46b8}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;width:min(900px,100%)}
+.card{background:#fff;border-radius:20px;padding:8px;box-shadow:0 4px 0 #c5bcef;font-weight:700;text-align:center}
+.card img{width:100%;aspect-ratio:1;border-radius:14px;display:block;object-fit:cover;pointer-events:none}
+#game{height:100%;display:flex;flex-direction:column}
+#bar{height:60px;display:flex;align-items:center;gap:10px;padding:0 12px}
+#bar b{flex:1;font-size:18px}
+#cv{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+.modal{position:fixed;inset:0;background:rgba(40,30,90,.45);display:grid;place-items:center;z-index:9;padding:14px}
+.box{background:#f4f8ff;border-radius:26px;padding:18px;width:min(520px,100%);max-height:92%;overflow:auto;box-shadow:0 8px 0 #5a46b8;touch-action:pan-y}
+.box h2{margin:0 0 10px;text-align:center}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+.tab{flex:1;padding:8px 4px;border-radius:16px;background:#e6e1fa;display:grid;justify-items:center;gap:2px;font-size:13px;font-weight:700}
+.tab svg{width:34px;height:34px;stroke:#7a63e0;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{background:#7a63e0;color:#fff}.tab.on svg{stroke:#fff}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.seg button{flex:1;padding:10px 6px;border-radius:14px;background:#fff;font-weight:700;box-shadow:0 3px 0 #c5bcef}
+.seg button.on{background:#7a63e0;color:#fff}
+.btn{display:block;margin:12px auto 0;padding:12px 24px;border-radius:22px;background:#ffb62e;font-weight:800;box-shadow:0 4px 0 #d68a00;color:#4a2f00}
+.btn.g{background:#e6e1fa;box-shadow:0 4px 0 #c5bcef;color:#3b2f7a}
+input[type=range]{width:100%;accent-color:#7a63e0}
+.small{font-size:13px;opacity:.8;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#3b2f7a;color:#fff;padding:12px 20px;border-radius:20px;z-index:10;font-weight:700}
+</style></head><body>
+<div id="home"><h1>Ghép Tranh Cho Bé</h1>
+<div class="row" id="chips"></div><div id="cards"></div>
+<div class="row"><button class="btn" id="addBtn">Chọn ảnh từ máy</button><button class="btn" id="netBtn">Tìm ảnh trên internet</button></div><input type="file" id="file" accept="image/*" hidden></div>
+<div id="game" hidden><div id="bar"><button class="ib" id="bBack"></button><b id="ttl"></b><button class="ib" id="bEye"></button><button class="ib" id="bSet"></button></div><canvas id="cv"></canvas></div>
+<script>
+const VER='1.3.0';
+const $=s=>document.querySelector(s);
+const ic=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+const I={
+back:ic('<path d="M15 5l-7 7 7 7"/>'),
+eye:ic('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+gear:ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+gfx:ic('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+ver:ic('<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>'),
+snd:ic('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>')};
+$('#bBack').innerHTML=I.back;$('#bEye').innerHTML=I.eye;$('#bSet').innerHTML=I.gear;
+const cfg=Object.assign({q:'auto',sfx:.7,mus:.3,ghost:true,n:3},JSON.parse(localStorage.getItem('pz')||'{}'));
+const save=()=>localStorage.setItem('pz',JSON.stringify(cfg));
+/* ---------- tranh mẫu (tự vẽ SVG; thêm ảnh của bạn vào thư mục art/ rồi khai báo ở đây) ---------- */
+const sv=b=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">${b}</svg>`);
+const ART=[
+{n:'Gà con 1',s:'art/chickies1.jpg'},
+{n:'Gà con 2',s:'art/chickies2.jpg'},
+{n:'Xe đua 1',s:'art/cars1.jpg'},
+{n:'Xe đua 2',s:'art/cars2.jpg'},
+{n:'Hải cẩu 1',s:'art/seal1.jpg'},
+{n:'Hải cẩu 2',s:'art/seal2.jpg'},
+{n:'Cá mập',s:'art/shark.jpg'},
+{n:'Cá voi sát thủ',s:'art/orca.jpg'},
+{n:'Cảnh sát Labrador',s:'art/sheriff.jpg'},
+{n:'Mèo con',s:sv(`<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fc0f2"/><stop offset="1" stop-color="#dff3ff"/></linearGradient></defs><rect width="400" height="400" fill="url(#a)"/><circle cx="340" cy="55" r="30" fill="#ffe27a"/><ellipse cx="80" cy="70" rx="55" ry="18" fill="#fff"/><ellipse cx="130" cy="60" rx="35" ry="16" fill="#fff"/><rect y="215" width="400" height="185" fill="#7ccd5a"/><g fill="#fff"><rect x="20" y="170" width="22" height="70"/><rect x="60" y="170" width="22" height="70"/><rect x="300" y="170" width="22" height="70"/><rect x="340" y="170" width="22" height="70"/></g><path d="M300 330q70-40 60-110q-10 30-50 50z" fill="#8a6a46"/><ellipse cx="200" cy="300" rx="72" ry="85" fill="#cfa87a"/><ellipse cx="200" cy="330" rx="38" ry="52" fill="#fff6e8"/><circle cx="200" cy="190" r="72" fill="#d6b084"/><path d="M142 150l6-58 44 36zM258 150l-6-58-44 36z" fill="#d6b084"/><path d="M152 135l3-28 22 18zM248 135l-3-28-22 18z" fill="#f5a8b0"/><ellipse cx="200" cy="215" rx="40" ry="30" fill="#fff6e8"/><circle cx="170" cy="185" r="15" fill="#6bbf45"/><circle cx="230" cy="185" r="15" fill="#6bbf45"/><circle cx="172" cy="185" r="8" fill="#111"/><circle cx="232" cy="185" r="8" fill="#111"/><path d="M190 208h20l-10 10z" fill="#f08a96"/><path d="M200 218q-12 14-24 4M200 218q12 14 24 4" stroke="#6a4a30" stroke-width="3" fill="none"/><g stroke="#8a6a46" stroke-width="6" stroke-linecap="round"><path d="M200 120v22M178 126l4 18M222 126l-4 18M140 290l30 6M260 290l-30 6"/></g><g><circle cx="60" cy="300" r="14" fill="#f06aa8"/><circle cx="60" cy="300" r="5" fill="#ffd54a"/><circle cx="330" cy="350" r="14" fill="#a56bf0"/><circle cx="330" cy="350" r="5" fill="#ffd54a"/><circle cx="110" cy="360" r="14" fill="#ff8a5c"/><circle cx="110" cy="360" r="5" fill="#ffd54a"/></g><g><path d="M70 120q-30-30-5 0q-30 25 5 5z" fill="#ffa726"/><path d="M320 130q30-30 5 0q30 25-5 5z" fill="#42a5f5"/></g>`)},
+{n:'Cá voi',s:sv(`<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#63c8f2"/><stop offset="1" stop-color="#0b4f9e"/></linearGradient></defs><rect width="400" height="400" fill="url(#b)"/><g stroke="#fff" stroke-opacity=".25" stroke-width="10"><path d="M80 0l60 400M220 0l60 400"/></g><rect y="360" width="400" height="40" fill="#e8cf8e"/><path d="M40 360q-20-60 10-100q-5 50 15 100zM350 360q20-70-10-110q5 60-15 110z" fill="#2fa86a"/><ellipse cx="200" cy="210" rx="150" ry="68" fill="#1b1f2e"/><path d="M60 230q140 70 280 0q-20 40-140 46q-100 0-140-46z" fill="#fff"/><ellipse cx="270" cy="185" rx="26" ry="12" fill="#fff"/><circle cx="275" cy="188" r="6" fill="#111"/><path d="M180 145l20-60l30 66z" fill="#1b1f2e"/><path d="M60 200q-40-40-30-70q30 20 50 50zM60 210q-40 30-35 65q30-15 55-40z" fill="#1b1f2e"/><path d="M290 220q-6 12-24 12" stroke="#fff" stroke-width="4" fill="none"/><g fill="#fff" fill-opacity=".6"><circle cx="350" cy="140" r="12"/><circle cx="335" cy="100" r="8"/><circle cx="360" cy="70" r="6"/><circle cx="90" cy="90" r="9"/></g><g><ellipse cx="90" cy="320" rx="22" ry="12" fill="#ffb02e"/><path d="M68 320l-16-10v20z" fill="#ffb02e"/><circle cx="100" cy="316" r="3"/></g>`)},
+{n:'Xe đua',s:sv(`<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset="1" stop-color="#ffe3a8"/></linearGradient></defs><rect width="400" height="400" fill="url(#c)"/><circle cx="320" cy="110" r="45" fill="#fff3b0"/><path d="M0 230q80-70 160-20q80-60 240 10v60H0z" fill="#7a5aa8"/><rect y="270" width="400" height="130" fill="#555a68"/><rect y="262" width="400" height="12" fill="#e03b3b"/><g fill="#fff"><rect x="20" y="340" width="60" height="8"/><rect x="150" y="340" width="60" height="8"/><rect x="280" y="340" width="60" height="8"/></g><path d="M50 300q0-40 40-48l70-10q30-30 70-30h50q30 0 48 40l40 18q20 8 20 30v10H50z" fill="#e8302a"/><path d="M178 222q18-18 46-18h30q14 0 24 24z" fill="#cfeaff"/><path d="M150 252l20-26h30l-8 28z" fill="#cfeaff"/><path d="M95 285h200l-30-24-150 4z" fill="#ffc933"/><circle cx="330" cy="290" r="10" fill="#fff6a8"/><g><circle cx="130" cy="322" r="34" fill="#222"/><circle cx="130" cy="322" r="16" fill="#cfd3dc"/><circle cx="300" cy="322" r="34" fill="#222"/><circle cx="300" cy="322" r="16" fill="#cfd3dc"/></g><text x="215" y="300" font-family="Arial Black,Arial" font-size="40" fill="#fff" font-weight="900">95</text>`)}];
+let customN=0;
+/* ---------- thiết bị & đồ hoạ ---------- */
+function device(){const u=navigator.userAgent,t=navigator.maxTouchPoints>1;
+ const k=/iPhone/.test(u)?'iPhone':(/iPad/.test(u)||(navigator.platform==='MacIntel'&&t))?'iPad':'PC / Khác';
+ return{k,r:devicePixelRatio||1,low:(navigator.deviceMemory||4)<=2||(navigator.hardwareConcurrency||4)<=2}}
+let slow=false;
+function dprCap(){const d=device();let cap=cfg.q==='low'?1:cfg.q==='mid'?1.5:cfg.q==='high'?3:(d.low?1:d.k==='iPhone'?2:d.k==='iPad'?2:2.5);
+ if(cfg.q==='auto'&&slow)cap=Math.min(cap,1.25);return Math.min(d.r,cap)}
+/* ---------- âm thanh ---------- */
+let ac,mg,mi;
+function aud(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();music()}if(ac.state==='suspended')ac.resume()}
+function note(f,t,d,v,ty='sine'){if(!ac||v<=0)return;const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+t+d);o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}
+const sfx=a=>a.forEach((f,i)=>note(f,i*.1,.25,cfg.sfx*.3,'triangle'));
+function music(){const sc=[262,294,330,392,440,523];let i=0;clearInterval(mi);mi=setInterval(()=>{if(ac&&cfg.mus>0&&!document.hidden){note(sc[Math.floor(Math.random()*6)],0,.9,cfg.mus*.12);if(i++%4==0)note(sc[0]/2,0,1.4,cfg.mus*.1)}},650)}
+/* ---------- giao diện chính ---------- */
+function toast(t,ms=2400){const e=document.createElement('div');e.id='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),ms)}
+function modal(h){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box">${h}</div>`;document.body.append(m);m.close=()=>m.remove();return m}
+function home(){$('#chips').innerHTML=[2,3,4,5,6].map(n=>`<button class="chip ${cfg.n==n?'on':''}" data-n="${n}">${n*n} mảnh</button>`).join('');
+ $('#cards').innerHTML=ART.map((a,i)=>`<button class="card" data-i="${i}"><img src="${a.s}" alt=""><div>${a.n}</div></button>`).join('')}
+$('#chips').onclick=e=>{const n=e.target.dataset.n;if(n){cfg.n=+n;save();home()}};
+$('#cards').onclick=e=>{const c=e.target.closest('.card');if(c){aud();play(ART[c.dataset.i])}};
+$('#addBtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);ART.push({n:'Ảnh '+(++customN),s:u});home();play(ART[ART.length-1]);e.target.value=''};
+
+$('#netBtn').onclick=()=>{const m=modal(`<h2>Thêm ảnh từ internet</h2><div class="row"><input id="q" placeholder="Tìm ảnh (vd: con mèo)"><button class="chip" id="go">Tìm</button></div><div id="res" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div><div class="row" style="margin-top:12px"><input id="u" placeholder="Hoặc dán link ảnh"><button class="chip" id="gu">Thêm</button></div><button class="btn g" id="cl">Đóng</button>`);
+ const add=(n,s)=>{ART.push({n,s});m.close();home();play(ART[ART.length-1])},res=m.querySelector('#res');let ps=[];
+ m.querySelector('#cl').onclick=m.close;
+ m.querySelector('#gu').onclick=()=>{const u=m.querySelector('#u').value.trim();if(/^https?:\/\//.test(u))add('Ảnh mạng',u)};
+ const go=async()=>{const q=m.querySelector('#q').value.trim();if(!q)return;res.textContent='Đang tìm...';
+  try{const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=1024&gsrsearch='+encodeURIComponent(q+' filetype:bitmap'));
+   const j=await r.json();ps=Object.values(j.query?.pages||{}).filter(p=>p.imageinfo?.[0]?.thumburl&&/jpeg|png/.test(p.imageinfo[0].mime));
+   res.innerHTML=ps.length?ps.map((p,i)=>`<img data-i="${i}" src="${p.imageinfo[0].thumburl}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px">`).join(''):'Không có kết quả.'}
+  catch(e){res.textContent='Cần có mạng để tìm ảnh.'}};
+ m.querySelector('#go').onclick=go;m.querySelector('#q').onkeydown=e=>{if(e.key=='Enter')go()};
+ res.onclick=e=>{const i=e.target.dataset.i;if(i!=null)add(m.querySelector('#q').value.trim()||'Ảnh mạng',ps[i].imageinfo[0].thumburl)}};
+/* ---------- trò chơi ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let img,n,hE,vE,pieces=[],W,H,dpr,B,bx,by,cw,pad,drag,ox,oy,need=0,cur;
+const rnd=()=>Math.random()<.5?1:-1;
+function play(a){cur=a;img=new Image();img.onload=()=>{n=cfg.n;
+ hE=Array.from({length:n+1},(_,r)=>Array.from({length:n},()=>r==0||r==n?0:rnd()));
+ vE=Array.from({length:n},()=>Array.from({length:n+1},(_,c)=>c==0||c==n?0:rnd()));
+ pieces=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)pieces.push({r,c,locked:false});
+ $('#home').hidden=true;$('#game').hidden=false;$('#ttl').textContent=a.n;eyeUI();layout(true)};img.onerror=()=>toast('Không tải được ảnh');img.src=a.s}
+function edge(x,x0,y0,x1,y1,d){if(!d){x.lineTo(x1,y1);return}
+ const dx=x1-x0,dy=y1-y0,nx=dy*d,ny=-dx*d,P=(t,h)=>[x0+dx*t+nx*h,y0+dy*t+ny*h];
+ x.lineTo(...P(.38,0));x.bezierCurveTo(...P(.30,.1),...P(.32,.22),...P(.5,.22));x.bezierCurveTo(...P(.68,.22),...P(.70,.1),...P(.62,0));x.lineTo(x1,y1)}
+function path(x,r,c){const w=cw;x.beginPath();x.moveTo(0,0);edge(x,0,0,w,0,-hE[r][c]);edge(x,w,0,w,w,vE[r][c+1]);edge(x,w,w,0,w,hE[r+1][c]);edge(x,0,w,0,0,-vE[r][c]);x.closePath()}
+function layout(fresh){const bar=$('#bar').offsetHeight;W=cv.clientWidth;H=cv.clientHeight;if(!W||!H)return;dpr=dprCap();cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+ const land=W>H*1.05;
+ if(land){B=Math.min(H*.94,W*.6);bx=W*.02+(W*.6-B)/2;by=(H-B)/2}else{B=Math.min(W*.94,H*.5);bx=(W-B)/2;by=Math.max(6,H*.01)}
+ cw=B/n;pad=cw*.3;
+ for(const p of pieces){const c=document.createElement('canvas');c.width=c.height=Math.ceil((cw+2*pad)*dpr);const x=c.getContext('2d');x.scale(dpr,dpr);x.translate(pad,pad);
+  x.save();path(x,p.r,p.c);x.clip();x.drawImage(img,-p.c*cw,-p.r*cw,B,B);x.restore();path(x,p.r,p.c);x.lineWidth=1.6;x.strokeStyle='rgba(40,30,90,.45)';x.stroke();p.cv=c;
+  p.tx=bx+p.c*cw;p.ty=by+p.r*cw;
+  if(p.locked){p.x=p.tx;p.y=p.ty}else if(fresh||p.nx==null){scatter(p)}else{p.x=p.nx*W;p.y=p.ny*H}}
+ if(fresh)pieces.sort(()=>Math.random()-.5);
+ need=pieces.filter(p=>!p.locked).length;dirty()}
+function scatter(p){let x,y,t=0;do{x=Math.random()*(W-cw);y=Math.random()*(H-cw);t++}while(t<40&&x+cw>bx-4&&x<bx+B+4&&y+cw>by-4&&y<by+B+4);p.x=x;p.y=y;p.nx=x/W;p.ny=y/H}
+let dq=false,last=0,acc=0,cnt=0;
+function dirty(){if(!dq){dq=true;requestAnimationFrame(draw)}}
+function draw(t){dq=false;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillRect(bx,by,B,B);
+ if(cfg.ghost){ctx.globalAlpha=.3;ctx.drawImage(img,bx,by,B,B);ctx.globalAlpha=1}
+ ctx.strokeStyle='rgba(122,99,224,.25)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<n;i++){ctx.moveTo(bx+i*cw,by);ctx.lineTo(bx+i*cw,by+B);ctx.moveTo(bx,by+i*cw);ctx.lineTo(bx+B,by+i*cw)}ctx.stroke();
+ ctx.strokeStyle='#e0b060';ctx.lineWidth=5;ctx.strokeRect(bx-3,by-3,B+6,B+6);
+ const s=cw+2*pad;for(const p of pieces)if(p.locked)ctx.drawImage(p.cv,p.x-pad,p.y-pad,s,s);
+ for(const p of pieces)if(!p.locked){if(p===drag){ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16}ctx.drawImage(p.cv,p.x-pad,p.y-pad,s,s);ctx.shadowBlur=0}
+ if(drag){if(last){acc+=t-last;if(++cnt>=40){if(acc/cnt>30&&cfg.q==='auto'&&!slow){slow=true;layout(false)}acc=cnt=0}}last=t;dirty()}else last=0}
+const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.onpointerdown=e=>{aud();const[x,y]=pt(e);for(let i=pieces.length-1;i>=0;i--){const p=pieces[i];if(!p.locked&&x>p.x&&x<p.x+cw&&y>p.y&&y<p.y+cw){drag=p;ox=x-p.x;oy=y-p.y;pieces.splice(i,1);pieces.push(p);cv.setPointerCapture(e.pointerId);dirty();return}}};
+cv.onpointermove=e=>{if(!drag)return;const[x,y]=pt(e);drag.x=Math.min(W-cw*.5,Math.max(-cw*.5,x-ox));drag.y=Math.min(H-cw*.5,Math.max(-cw*.5,y-oy));dirty()};
+cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;const p=drag;drag=null;
+ if(Math.hypot(p.x-p.tx,p.y-p.ty)<cw*.3){p.x=p.tx;p.y=p.ty;p.locked=true;sfx([660,880]);if(--need==0)win()}else{p.nx=p.x/W;p.ny=p.y/H}dirty()};
+function win(){sfx([523,659,784,1047,784,1047]);setTimeout(()=>{const m=modal(`<h2>Giỏi quá!</h2><svg viewBox="0 0 100 100" width="120" style="display:block;margin:auto"><path d="M50 8l12 27 29 3-22 20 7 29-26-15-26 15 7-29L9 38l29-3z" fill="#ffc933" stroke="#e09a00" stroke-width="4" stroke-linejoin="round"/></svg><button class="btn" id="again">Chơi tiếp</button><button class="btn g" id="menu">Về màn hình chính</button>`);
+ m.querySelector('#again').onclick=()=>{m.close();play(cur)};m.querySelector('#menu').onclick=()=>{m.close();back()}},500)}
+function back(){$('#game').hidden=true;$('#home').hidden=false;home()}
+$('#bBack').onclick=back;
+function eyeUI(){$('#bEye').classList.toggle('off',!cfg.ghost)}
+$('#bEye').onclick=()=>{cfg.ghost=!cfg.ghost;save();eyeUI();dirty()};
+new ResizeObserver(()=>{if(!$('#game').hidden)layout(false)}).observe(cv);
+/* ---------- cập nhật ---------- */
+const cmp=(a,b)=>{a=a.split('.');b=b.split('.');for(let i=0;i<3;i++){const d=(+a[i]||0)-(+b[i]||0);if(d)return d}return 0};
+async function check(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();return cmp(j.version,VER)>0?{s:'new',j}:{s:'ok'}}catch(e){return{s:'off'}}}
+async function applyUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()}
+function updModal(j){const m=modal(`<h2>Có bản cập nhật ${j.version}</h2><p class="small">${j.notes||''}</p><button class="btn" id="u1">Cập nhật ngay</button><button class="btn g" id="u2">Để sau</button>`);
+ m.querySelector('#u1').onclick=applyUpdate;m.querySelector('#u2').onclick=m.close}
+async function startupCheck(){const r=await check();if(r.s==='new')updModal(r.j);else if(r.s==='ok')toast('Bạn đang dùng phiên bản mới nhất ('+VER+')');else toast('Đang chơi offline')}
+/* ---------- cài đặt ---------- */
+$('#bSet').onclick=()=>{let tab='gfx';const m=modal('');const box=m.firstChild;
+ const render=()=>{const d=device();
+ const head=`<h2>Cài đặt</h2><div class="tabs">${[['gfx','Đồ hoạ'],['ver','Version'],['snd','Âm thanh']].map(([k,l])=>`<button class="tab ${tab==k?'on':''}" data-t="${k}">${I[k]}<span>${l}</span></button>`).join('')}</div>`;
+ let body='';
+ if(tab=='gfx')body=`<div class="seg">${[['auto','Tự động'],['low','Thấp'],['mid','Vừa'],['high','Cao']].map(([k,l])=>`<button data-q="${k}" class="${cfg.q==k?'on':''}">${l}</button>`).join('')}</div><p class="small">Thiết bị: ${d.k}<br>Màn hình: ${innerWidth}×${innerHeight} (${innerWidth>innerHeight?'ngang':'dọc'}), scale @${d.r}<br>Độ nét đang dùng: x${dprCap().toFixed(2)}${slow&&cfg.q=='auto'?' (đã tự giảm để mượt hơn)':''}</p>`;
+ if(tab=='ver')body=`<p style="text-align:center;font-size:20px;font-weight:800">Phiên bản ${VER}</p><p class="small" id="vs" style="text-align:center">Bấm nút để kiểm tra.</p><button class="btn" id="vc">Kiểm tra cập nhật</button>`;
+ if(tab=='snd')body=`<p>Hiệu ứng</p><input type="range" min="0" max="1" step=".05" value="${cfg.sfx}" data-v="sfx"><p>Nhạc nền</p><input type="range" min="0" max="1" step=".05" value="${cfg.mus}" data-v="mus">`;
+ box.innerHTML=head+body+'<button class="btn g" id="cl">Đóng</button>';
+ box.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+ box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{cfg.q=b.dataset.q;save();render();if(!$('#game').hidden)layout(false)});
+ box.querySelectorAll('[data-v]').forEach(s=>s.oninput=()=>{cfg[s.dataset.v]=+s.value;save();aud()});
+ box.querySelector('#cl').onclick=m.close;
+ const vc=box.querySelector('#vc');if(vc)vc.onclick=async()=>{const vs=box.querySelector('#vs');vs.textContent='Đang kiểm tra...';const r=await check();
+  if(r.s=='new'){vs.textContent='Có bản mới '+r.j.version;vc.textContent='Cập nhật ngay';vc.onclick=applyUpdate}else vs.textContent=r.s=='ok'?'Bạn đang dùng bản mới nhất.':'Không có mạng, đang chơi offline.'}};
+ render()};
+/* ---------- khởi động ---------- */
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+startupCheck();
+</script></body></html>

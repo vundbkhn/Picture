@@ -25,7 +25,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #cards{width:min(960px,100%);display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
 .card{background:#fff;border-radius:18px;padding:8px;text-align:left;box-shadow:0 2px 10px rgba(30,80,150,.12);display:grid;gap:6px}
 .th{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#e3ebf8}
-.th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.th img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .card span{font-weight:700;font-size:14px;padding:0 4px 2px}
 #game{height:100%;display:flex;flex-direction:column}
 #bar{height:62px;display:flex;align-items:center;gap:10px;padding:0 12px;flex:none}
@@ -61,7 +61,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 </div>
 <div id="game" hidden><div id="bar"><button class="ib" id="bBack"></button><b id="ttl"></b><button class="ib" id="bCnt"></button><button class="ib on" id="bEye"></button><button class="ib" id="bSet"></button></div><canvas id="cv"></canvas></div>
 <script>
-const VER='2.3.0';
+const VER='2.4.0';
 const $=s=>document.querySelector(s);
 const ic=p=>`<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
 const I={
@@ -77,7 +77,7 @@ img:ic('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r
 down:ic('<path d="M6 9l6 6 6-6"/>')};
 $('#bBack').innerHTML=I.back;$('#bEye').innerHTML=I.eye;$('#bCnt').innerHTML=I.pcs;$('#bSet').innerHTML=I.gear;$('#hSet').innerHTML=I.gear;
 $('#gBtn').innerHTML=I.search+'Tìm ảnh Google';$('#addBtn').innerHTML=I.img+'Ảnh từ máy';
-const cfg=Object.assign({q:'auto',sfx:.7,mus:.3,ghost:true,r:4,gk:'',gx:'',del:[]},JSON.parse(localStorage.getItem('pz')||'{}'));
+const cfg=Object.assign({q:'auto',sfx:.7,mus:.3,ghost:true,n:28,gk:'',gx:'',del:[]},JSON.parse(localStorage.getItem('pz')||'{}'));
 const save=()=>localStorage.setItem('pz',JSON.stringify(cfg));
 const sv=(b,vb='0 0 400 400',w=400,h=400)=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">${b}</svg>`);
 const ART=[
@@ -103,8 +103,8 @@ function music(){const ch=[[262,330,392],[220,262,330],[175,220,262],[196,247,29
 /* ---------- tiện ích UI ---------- */
 function toast(t,ms=2600){const e=document.createElement('div');e.id='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),ms)}
 function modal(h){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box">${h}</div>`;m.onclick=e=>{if(e.target===m)m.remove()};document.body.append(m);m.close=()=>m.remove();return m}
-const LV={2:4,3:5,4:7,5:9},cnt=r=>r*LV[r];
-function gridIcon(r){const c=LV[r],w=56,h=32;let p='';for(let i=1;i<c;i++)p+=`M${i*w/c} 0V${h}`;for(let j=1;j<r;j++)p+=`M0 ${j*h/r}H${w}`;
+const dims=(N,ar)=>{const R=Math.max(2,Math.round(Math.sqrt(N/ar))),C=Math.max(2,Math.round(R*ar));return[R,C]};
+function gridIcon(n){const[r,c]=dims(n,16/9),w=56,h=32;let p='';for(let i=1;i<c;i++)p+=`M${i*w/c} 0V${h}`;for(let j=1;j<r;j++)p+=`M0 ${j*h/r}H${w}`;
  return `<svg viewBox="-2 -2 ${w+4} ${h+4}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect width="${w}" height="${h}" rx="5"/><path d="${p}"/></svg>`}
 function home(){ $('#cards').innerHTML=ART.map((a,i)=>`<button class="card" data-i="${i}"><div class="th"><img src="${a.t||a.s}" alt="" onerror="this.style.display='none'"></div><span>${a.n}</span></button>`).join('')}
 let lpT,lpF=false,lp0=[0,0];const cardOf=e=>e.target.closest('.card');
@@ -118,10 +118,10 @@ function askDel(i){const a=ART[i];if(!a)return;const m=modal(`<h2>Xoá tranh nà
 $('#addBtn').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;addArt('Ảnh '+(++customN),URL.createObjectURL(f));e.target.value=''};
 function addArt(n,s,alt){const im=new Image();let tried=0;im.onload=()=>adjust(im,n,s,alt);im.onerror=()=>{if(alt&&!tried++)im.src=alt;else toast('Không tải được ảnh này')};im.src=s}
-function adjust(im,n,s,alt){const iw=im.naturalWidth||400,ih=im.naturalHeight||400,q=Math.max(1280/iw,720/ih)/Math.min(1280/iw,720/ih);let k=1,px=0,py=0;
- const m=modal(`<h2>Căn chỉnh ảnh</h2><canvas id="ac" width="640" height="360" style="width:100%;aspect-ratio:16/9;border-radius:14px;touch-action:none;display:block"></canvas><p class="small" style="text-align:center">Kéo để di chuyển. Chụm hai ngón hoặc kéo thanh để phóng to.</p><input type="range" id="z" min="1" max="6" step=".01" value="1" style="width:100%;padding:0"><div class="row"><button class="pill" id="fit">Vừa khung</button><button class="pill" id="fill">Lấp đầy</button><button class="pill pr" id="ok" style="margin-left:auto">Xong</button></div>`);
+function adjust(im,n,s,alt){const iw=im.naturalWidth||400,ih=im.naturalHeight||400,sc=Math.min(1600/Math.max(iw,ih),2),pv=640/Math.max(iw,ih),pw=Math.round(iw*pv),ph=Math.round(ih*pv);let k=1,px=0,py=0;
+ const m=modal(`<h2>Căn chỉnh ảnh</h2><canvas id="ac" width="${pw}" height="${ph}" style="display:block;margin:0 auto;max-width:100%;max-height:46vh;border-radius:14px;touch-action:none;background:#e3ebf8"></canvas><p class="small" style="text-align:center">Giữ nguyên tỉ lệ gốc của ảnh. Kéo để di chuyển, chụm hai ngón hoặc kéo thanh để phóng to.</p><input type="range" id="z" min="1" max="6" step=".01" value="1" style="width:100%;padding:0"><div class="row"><button class="pill" id="fit">Đặt lại</button><button class="pill pr" id="ok" style="margin-left:auto">Xong</button></div>`);
  const c=m.querySelector('#ac'),g=c.getContext('2d'),z=m.querySelector('#z'),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
- const dr=()=>{px=cl(px,-.7,.7);py=cl(py,-.7,.7);k=cl(k,1,6);renderAdj(g,640,360,im,k,px,py);z.value=k};dr();
+ const dr=()=>{k=cl(k,1,6);const l=(k-1)/2;px=cl(px,-l,l);py=cl(py,-l,l);renderAdj(g,pw,ph,im,k,px,py);z.value=k};dr();
  const pts=new Map();let d0=1,k0=1;const dist=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==2){d0=dist();k0=k}};
  c.onpointermove=e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);if(pts.size==1){const r=c.getBoundingClientRect();px+=(e.clientX-p[0])/r.width;py+=(e.clientY-p[1])/r.height}
@@ -129,9 +129,9 @@ function adjust(im,n,s,alt){const iw=im.naturalWidth||400,ih=im.naturalHeight||4
  c.onpointerup=c.onpointercancel=e=>pts.delete(e.pointerId);
  c.addEventListener('wheel',e=>{e.preventDefault();k*=e.deltaY<0?1.08:.93;dr()},{passive:false});
  z.oninput=()=>{k=+z.value;dr()};
- m.querySelector('#fit').onclick=()=>{k=1;px=py=0;dr()};m.querySelector('#fill').onclick=()=>{k=q;px=py=0;dr()};
- m.querySelector('#ok').onclick=()=>{const o=document.createElement('canvas');o.width=1280;o.height=720;renderAdj(o.getContext('2d'),1280,720,im,k,px,py);
-  const th=document.createElement('canvas');th.width=320;th.height=180;renderAdj(th.getContext('2d'),320,180,im,k,px,py);let tu;try{tu=th.toDataURL('image/jpeg',.7)}catch(e){tu=alt||s}
+ m.querySelector('#fit').onclick=()=>{k=1;px=py=0;dr()};
+ m.querySelector('#ok').onclick=()=>{const o=document.createElement('canvas');o.width=Math.round(iw*sc);o.height=Math.round(ih*sc);renderAdj(o.getContext('2d'),o.width,o.height,im,k,px,py);
+  const th=document.createElement('canvas');th.width=320;th.height=Math.round(320*ih/iw);renderAdj(th.getContext('2d'),th.width,th.height,im,k,px,py);let tu;try{tu=th.toDataURL('image/jpeg',.7)}catch(e){tu=alt||s}
   m.close();ART.push({n,s,t:tu,c:o,custom:1});home();play(ART[ART.length-1])}}
 /* ---------- tìm ảnh Google ---------- */
 $('#gBtn').onclick=()=>{const m=modal(`<h2>Tìm ảnh trên Google</h2><div class="row" style="margin:0"><input id="q" placeholder="Từ khóa, vd: con mèo dễ thương"><button class="pill pr" id="go">Tìm</button></div><div id="res" class="rg"></div><p class="small" id="hint">${cfg.gk&&cfg.gx?'Kết quả từ Google (đã bật SafeSearch).':'Chưa cài khóa Google: nút Tìm sẽ mở Google Ảnh ở tab mới. Giữ ngón tay lên ảnh, chọn Sao chép, rồi quay lại bấm "Dán ảnh". Hoặc cài khóa Google ở bên dưới để xem kết quả ngay tại đây.'}</p><div class="row"><input id="u" placeholder="Hoặc dán link ảnh"><button class="pill" id="gu">Thêm</button></div><div class="row"><button class="pill" id="gp">Dán ảnh đã sao chép</button></div><details style="margin-top:10px"><summary class="small" style="cursor:pointer">Cài khóa Google (tuỳ chọn)</summary><p class="small">Tạo Programmable Search Engine (bật Image search, tìm toàn web) và API key cho Custom Search API, miễn phí 100 lượt/ngày. Khóa chỉ lưu trên máy này.</p><div class="row"><input id="gk" placeholder="API key" value="${cfg.gk}"></div><div class="row"><input id="gx" placeholder="Search engine ID (cx)" value="${cfg.gx}"></div><button class="pill" id="gs" style="margin-top:8px">Lưu khóa</button></details><button class="btn g" id="cl">Đóng</button>`);
@@ -154,14 +154,10 @@ $('#gBtn').onclick=()=>{const m=modal(`<h2>Tìm ảnh trên Google</h2><div clas
 const cv=$('#cv'),ctx=cv.getContext('2d');
 let src,R,C,hE,vE,pieces=[],order=[],W,H,dpr=1,bx,by,Bw,Bh,cw,ch,pad,ty,T,s,slot,scroll=0,drag,ox,oy,pend,need=0,cur,dq=false,last=0,acc=0,fc=0;
 const rnd=()=>Math.random()<.5?1:-1;
-/* mọi ảnh được đưa về khung 16:9 không méo: ảnh gần 16:9 thì cắt nhẹ, còn lại giữ nguyên + nền mờ */
-function renderAdj(g,w,h,im,k,px,py){const iw=im.naturalWidth||400,ih=im.naturalHeight||400,t=16/9,a=iw/ih;
- if(!im._sm){const sm=document.createElement('canvas');sm.width=32;sm.height=18;let sw=iw,sh=ih;if(a>t)sw=ih*t;else sh=iw/t;sm.getContext('2d').drawImage(im,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,32,18);im._sm=sm}
- g.imageSmoothingQuality='high';g.drawImage(im._sm,0,0,w,h);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(0,0,w,h);
- const r=Math.min(w/iw,h/ih)*k,dw=iw*r,dh=ih*r;g.drawImage(im,w/2+px*w-dw/2,h/2+py*h-dh/2,dw,dh)}
-function norm(im){const c=document.createElement('canvas');c.width=1280;c.height=720;const iw=im.naturalWidth||400,ih=im.naturalHeight||400,a=iw/ih;
- const k=Math.abs(a-16/9)<.12?Math.max(1280/iw,720/ih)/Math.min(1280/iw,720/ih):1;renderAdj(c.getContext('2d'),1280,720,im,k,0,0);return c}
-function start(a,c){src=c||a.c;R=cfg.r;C=LV[R];
+/* giữ nguyên tỉ lệ gốc của ảnh; k = độ phóng, px/py = vị trí (tỉ lệ theo khung) */
+function renderAdj(g,w,h,im,k,px,py){g.imageSmoothingQuality='high';const dw=w*k,dh=h*k;g.drawImage(im,w/2+px*w-dw/2,h/2+py*h-dh/2,dw,dh)}
+function norm(im){const iw=im.naturalWidth||400,ih=im.naturalHeight||400,sc=Math.min(1600/Math.max(iw,ih),2),c=document.createElement('canvas');c.width=Math.round(iw*sc);c.height=Math.round(ih*sc);renderAdj(c.getContext('2d'),c.width,c.height,im,1,0,0);return c}
+function start(a,c){src=c||a.c;[R,C]=dims(cfg.n,src.width/src.height);
  hE=Array.from({length:R+1},(_,r)=>Array.from({length:C},()=>r==0||r==R?0:rnd()));
  vE=Array.from({length:R},()=>Array.from({length:C+1},(_,c)=>c==0||c==C?0:rnd()));
  pieces=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++)pieces.push({id:pieces.length,r,c,locked:false});
@@ -175,7 +171,7 @@ function edge(x,x0,y0,x1,y1,d){if(!d){x.lineTo(x1,y1);return}
 function path(x,r,c){x.beginPath();x.moveTo(0,0);edge(x,0,0,cw,0,-hE[r][c]);edge(x,cw,0,cw,ch,vE[r][c+1]);edge(x,cw,ch,0,ch,hE[r+1][c]);edge(x,0,ch,0,0,-vE[r][c]);x.closePath()}
 function layout(){if(!src)return;W=cv.clientWidth;H=cv.clientHeight;if(!W||!H)return;dpr=dprCap();cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
  T=Math.max(96,Math.min(H*(W>H?.2:.26),190));const gap=16;
- Bw=Math.min(W-28,(H-T-gap-28)*16/9);Bh=Bw*9/16;by=(H-(Bh+gap+T))/2;bx=(W-Bw)/2;ty=by+Bh+gap;
+ const ar=src.width/src.height;Bw=Math.min(W-28,(H-T-gap-28)*ar);Bh=Bw/ar;by=(H-(Bh+gap+T))/2;bx=(W-Bw)/2;ty=by+Bh+gap;
  cw=Bw/C;ch=Bh/R;pad=.3*Math.max(cw,ch);s=Math.min((T-16)/(ch+2*pad),1.5);slot=s*cw+s*pad*.8;
  for(const p of pieces){const c=document.createElement('canvas');c.width=Math.ceil((cw+2*pad)*dpr);c.height=Math.ceil((ch+2*pad)*dpr);const x=c.getContext('2d');x.scale(dpr,dpr);x.translate(pad,pad);
   x.save();path(x,p.r,p.c);x.clip();x.drawImage(src,-p.c*cw,-p.r*ch,Bw,Bh);x.restore();path(x,p.r,p.c);x.lineWidth=1.5;x.strokeStyle='rgba(20,50,100,.5)';x.stroke();p.cv=c}
@@ -247,8 +243,8 @@ function openSet(){let tab='gfx';const m=modal('');const box=m.firstChild;
  const vc=box.querySelector('#vc');if(vc)vc.onclick=async()=>{const vs=box.querySelector('#vs');vs.textContent='Đang kiểm tra...';const r=await check();
   if(r.s=='new'){vs.textContent='Có bản mới '+r.j.version;vc.textContent='Cập nhật ngay';vc.onclick=applyUpdate}else vs.textContent=r.s=='ok'?'Bạn đang dùng bản mới nhất.':'Không có mạng, đang chơi offline.'}};
  render()}
-const cntOpts=()=>`<div class="opts">${[2,3,4,5].map(r=>`<button class="opt ${cfg.r==r?'on':''}" data-r="${r}">${gridIcon(r)}<span>${cnt(r)} mảnh</span></button>`).join('')}</div>`;
-function setCnt(r){cfg.r=r;save();if(!$('#game').hidden&&cur)play(cur)}
+const cntOpts=()=>`<div class="opts">${[8,15,28,45].map(n=>`<button class="opt ${cfg.n==n?'on':''}" data-r="${n}">${gridIcon(n)}<span>${n} mảnh</span></button>`).join('')}</div>`;
+function setCnt(n){cfg.n=n;save();if(!$('#game').hidden&&cur)play(cur)}
 $('#bCnt').onclick=()=>{const m=modal('<h2>Số mảnh ghép</h2>'+cntOpts());m.onclick=e=>{const b=e.target.closest('[data-r]');if(b){m.close();setCnt(+b.dataset.r)}else if(e.target===m)m.close()}};
 $('#hSet').onclick=$('#bSet').onclick=openSet;
 /* ---------- khởi động ---------- */

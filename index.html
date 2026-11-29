@@ -66,7 +66,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <div id="game" hidden><div id="bar"><button class="ib" id="bBack"></button><b id="ttl"></b><button class="ib" id="bCnt"></button><button class="ib on" id="bEye"></button><button class="ib" id="bSet"></button></div><canvas id="cv"></canvas></div>
 <div id="yt"></div>
 <script>
-const VER='2.5.2';
+const VER='2.5.3';
 const $=s=>document.querySelector(s);
 const ic=p=>`<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
 const I={
@@ -193,18 +193,23 @@ async function imgSearch(k){
  if(cfg.gk&&cfg.gx){try{const j=await ftj(`https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(cfg.gk)}&cx=${encodeURIComponent(cfg.gx)}&searchType=image&safe=active&num=9&imgSize=large&q=${encodeURIComponent(k)}`);if(!j.error&&j.items&&j.items.length)return j.items}catch(e){}}
  const j=await ftj('https://api.openverse.org/v1/images/?mature=false&page_size=18&q='+encodeURIComponent(k),9000);
  return(j.results||[]).filter(o=>o.url&&o.thumbnail).map(o=>({link:o.url,image:{thumbnailLink:o.thumbnail}}))}
-$('#gBtn').onclick=()=>{const m=modal(`<h2>Tìm ảnh</h2><div class="row" style="margin:0"><input id="q" placeholder="Từ khóa, vd: con mèo dễ thương"><button class="pill pr" id="go">Tìm</button></div><div id="res" class="rg"></div><p class="small" id="hint">Bấm vào ảnh để chọn. Kết quả từ Openverse (ảnh Creative Commons, hợp với phong cảnh, con vật, đồ vật; ít có nhân vật hoạt hình). Muốn ảnh hoạt hình: bấm “Mở Google Ảnh”, giữ ngón tay lên ảnh, chọn Sao chép, rồi quay lại bấm “Dán ảnh”.</p><div class="row"><input id="u" placeholder="Hoặc dán link ảnh"><button class="pill" id="gu">Thêm</button></div><div class="row"><button class="pill" id="gg">Mở Google Ảnh</button><button class="pill" id="gp">Dán ảnh đã sao chép</button></div><details style="margin-top:10px"><summary class="small" style="cursor:pointer">Khóa Google (tuỳ chọn)</summary><p class="small">API key dùng để tìm nhạc YouTube có SafeSearch. Search engine ID (cx) chỉ dành cho người đã có sẵn: Google sẽ ngừng API tìm ảnh này từ 1/1/2027, khi đó app tự dùng Openverse. Khóa chỉ lưu trên máy này.</p><div class="row"><input id="gk" placeholder="API key" value="${cfg.gk}"></div><div class="row"><input id="gx" placeholder="Search engine ID (cx)" value="${cfg.gx}"></div><button class="pill" id="gs" style="margin-top:8px">Lưu khóa</button></details><button class="btn g" id="cl">Đóng</button>`);
+$('#gBtn').onclick=()=>{const m=modal(`<h2>Tìm ảnh</h2><div class="row" style="margin:0"><input id="q" placeholder="Từ khóa, vd: con mèo dễ thương"><button class="pill pr" id="go">Tìm</button></div><div id="res" class="rg"></div><p class="small" id="hint">Gõ từ khóa rồi bấm <b>Tìm</b>: Google Ảnh sẽ mở ra. Giữ ngón tay lên ảnh bé thích, chọn <b>Sao chép</b>, rồi quay lại app. Ảnh sẽ tự được nhận (nếu chưa thấy, bấm “Dán ảnh đã sao chép”).</p><div class="row"><input id="u" placeholder="Hoặc dán link ảnh"><button class="pill" id="gu">Thêm</button></div><div class="row"><button class="pill pr" id="gp">Dán ảnh đã sao chép</button><button class="pill" id="ov">Tìm nhanh trong app</button></div><details style="margin-top:10px"><summary class="small" style="cursor:pointer">Khóa Google (tuỳ chọn)</summary><p class="small">API key dùng để tìm nhạc YouTube có SafeSearch. Search engine ID (cx) chỉ dành cho người đã có sẵn: Google sẽ ngừng API tìm ảnh này từ 1/1/2027, khi đó app tự dùng Openverse. Khóa chỉ lưu trên máy này.</p><div class="row"><input id="gk" placeholder="API key" value="${cfg.gk}"></div><div class="row"><input id="gx" placeholder="Search engine ID (cx)" value="${cfg.gx}"></div><button class="pill" id="gs" style="margin-top:8px">Lưu khóa</button></details><button class="btn g" id="cl">Đóng</button>`);
  const res=m.querySelector('#res'),q=m.querySelector('#q');let items=[];
  m.querySelector('#cl').onclick=m.close;
  m.querySelector('#gs').onclick=()=>{cfg.gk=m.querySelector('#gk').value.trim();cfg.gx=m.querySelector('#gx').value.trim();save();toast('Đã lưu')};
  m.querySelector('#gu').onclick=()=>{const u=m.querySelector('#u').value.trim();if(/^https?:\/\//.test(u)){m.close();addArt(q.value.trim()||'Ảnh mạng',u)}else toast('Link không hợp lệ')};
- m.querySelector('#gp').onclick=async()=>{try{for(const it of await navigator.clipboard.read()){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);m.close();return addArt(q.value.trim()||'Ảnh dán',URL.createObjectURL(b))}}
-  const tx=await navigator.clipboard.readText();if(/^https?:\/\//.test(tx)){m.querySelector('#u').value=tx;toast('Đã dán link, bấm Thêm')}else toast('Chưa có ảnh nào được sao chép')}catch(e){toast('Không đọc được bộ nhớ tạm')}};
- const go=async()=>{const k=q.value.trim();if(!k)return;res.textContent='Đang tìm...';
+ let waiting=false;
+ const paste=async auto=>{try{for(const it of await navigator.clipboard.read()){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);waiting=false;m.close();return addArt(q.value.trim()||'Ảnh Google',URL.createObjectURL(b))}}
+  const tx=await navigator.clipboard.readText();if(/^https?:\/\//.test(tx)){m.querySelector('#u').value=tx;if(!auto)toast('Đã dán link, bấm Thêm')}else if(!auto)toast('Chưa có ảnh nào được sao chép')}catch(e){if(auto)toast('Bấm “Dán ảnh đã sao chép” để thêm ảnh vừa chọn',3500);else toast('Không đọc được bộ nhớ tạm')}};
+ m.querySelector('#gp').onclick=()=>paste(false);
+ /* quay lại app sau khi mở Google Ảnh: tự thử nhận ảnh đã sao chép */
+ const onv=()=>{if(!m.isConnected){document.removeEventListener('visibilitychange',onv);return}if(!document.hidden&&waiting)paste(true)};
+ document.addEventListener('visibilitychange',onv);
+ const google=()=>{const k=q.value.trim();if(!k)return toast('Nhập từ khóa trước nhé');waiting=true;window.open('https://www.google.com/search?tbm=isch&safe=active&q='+encodeURIComponent(k),'_blank')};
+ const ovGo=async()=>{const k=q.value.trim();if(!k)return;res.textContent='Đang tìm...';
   try{items=await imgSearch(k);res.innerHTML=items.length?items.map((o,i)=>`<img data-i="${i}" src="${esc(o.image.thumbnailLink)}" alt="">`).join(''):'Không có kết quả.'}
   catch(e){res.textContent='Không tìm được. Kiểm tra mạng rồi thử lại (tìm miễn phí có giới hạn số lượt mỗi phút).'}};
- m.querySelector('#gg').onclick=()=>window.open('https://www.google.com/search?tbm=isch&safe=active&q='+encodeURIComponent(q.value.trim()),'_blank');
- m.querySelector('#go').onclick=go;q.onkeydown=e=>{if(e.key=='Enter')go()};
+ m.querySelector('#go').onclick=google;m.querySelector('#ov').onclick=ovGo;q.onkeydown=e=>{if(e.key=='Enter')google()};
  res.onclick=e=>{const i=e.target.dataset.i;if(i!=null){const o=items[i];m.close();addArt(q.value.trim()||'Ảnh Google',o.link,o.image.thumbnailLink)}}};
 /* ---------- trò chơi ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
